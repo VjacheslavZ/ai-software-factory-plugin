@@ -1,7 +1,7 @@
 ---
 name: run
 description: Run the AI Software Factory pipeline end to end for a feature idea - spec (human approves), plan (human approves), build, verify, review, draft PR (human merges) - or resume the current task where it stopped. Use when the user asks the factory to build, implement or ship something, or says /factory:run.
-when_to_use: Examples - "сделай фичу X через фабрику", "run the factory on: add rate limiting to /api/login", "продолжи задачу фабрики", "resume the factory task".
+when_to_use: Examples - "build feature X with the factory", "run the factory on: add rate limiting to /api/login", "continue the factory task", "resume the factory task".
 argument-hint: "[\"<idea>\"]"
 allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/*)
 ---
