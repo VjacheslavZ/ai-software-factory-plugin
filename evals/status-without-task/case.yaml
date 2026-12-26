@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: status-without-task
+tags: [status]
+context:
+  scaffold_script: fixture.sh

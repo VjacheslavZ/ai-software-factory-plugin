@@ -1,0 +1,7 @@
+node_modules/
+.DS_Store
+evals/results/
+examples/**/.terraform/
+examples/**/.terraform.lock.hcl
+examples/**/.next/
+examples/**/node_modules/

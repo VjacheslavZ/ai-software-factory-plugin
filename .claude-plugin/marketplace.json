@@ -1,0 +1,14 @@
+{
+  "name": "ai-software-factory",
+  "description": "AI Software Factory: a gated agent pipeline from idea to draft PR for Claude Code",
+  "owner": {
+    "name": "AI Software Factory maintainers"
+  },
+  "plugins": [
+    {
+      "name": "factory",
+      "source": "./",
+      "description": "Gated agent pipeline from idea to draft PR"
+    }
+  ]
+}
