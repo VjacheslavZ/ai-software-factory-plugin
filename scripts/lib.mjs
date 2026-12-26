@@ -112,19 +112,12 @@ export function resolveSlug(root, args) {
   return slug;
 }
 
-const CYRILLIC = {
-  а: "a", б: "b", в: "v", г: "g", д: "d", е: "e", ё: "e", ж: "zh", з: "z", и: "i", й: "y",
-  к: "k", л: "l", м: "m", н: "n", о: "o", п: "p", р: "r", с: "s", т: "t", у: "u", ф: "f",
-  х: "h", ц: "ts", ч: "ch", ш: "sh", щ: "sch", ъ: "", ы: "y", ь: "", э: "e", ю: "yu", я: "ya",
-  і: "i", ї: "yi", є: "ye", ґ: "g",
-};
-
-/** ASCII slug, safe as a directory and git branch name. Cyrillic is transliterated. */
+/** ASCII slug, safe as a directory and git branch name. Accents are stripped; other scripts drop out. */
 export function slugify(title) {
-  const base = [...title.toLowerCase()]
-    .map((ch) => CYRILLIC[ch] ?? ch)
-    .join("")
+  const base = title
+    .toLowerCase()
     .normalize("NFKD")
+    .replace(/\p{M}+/gu, "")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 48)

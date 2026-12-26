@@ -39,11 +39,11 @@ function configure(dir, gates) {
 
 test("new task starts at spec and becomes current", () => {
   const dir = sandbox();
-  const r = state(dir, "new", "Добавить health-check");
+  const r = state(dir, "new", "Add a health-check endpoint");
   assert.equal(r.code, 0, r.err);
   const s = json(dir);
-  assert.equal(s.slug, "dobavit-health-check");
-  assert.equal(s.branch, "factory/dobavit-health-check");
+  assert.equal(s.slug, "add-a-health-check-endpoint");
+  assert.equal(s.branch, "factory/add-a-health-check-endpoint");
   assert.equal(s.stage, "spec");
 });
 
@@ -301,7 +301,8 @@ test("gate and guard refuse terraform test that would apply for real", () => {
   assert.equal(check("terraform -chdir=infra test", dir), null);
 });
 
-test("slugify transliterates and stays git-safe", () => {
-  assert.equal(slugify("Добавить S3-бакет с versioning!"), "dobavit-s3-baket-s-versioning");
+test("slugify strips accents and stays git-safe", () => {
+  assert.equal(slugify("Add S3 bucket with versioning!"), "add-s3-bucket-with-versioning");
+  assert.equal(slugify("Crème brûlée café"), "creme-brulee-cafe");
   assert.equal(slugify("!!!"), "task");
 });
