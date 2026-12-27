@@ -106,6 +106,24 @@ claude plugin eval . --scaffold --no-publish      # behavioural eval cases (uses
 
 `examples/nextjs-sample` and `examples/terraform-sample` are sandboxes for end-to-end runs; each has its own README.
 
+### Releases and updates
+
+Installed copies update only when `version` in `.claude-plugin/plugin.json` changes, so every change to
+shipped files (`skills/`, `agents/`, `hooks/`, `scripts/`, `templates/`, `plugin.json`) needs a bump:
+
+```bash
+/bump-version                     # in Claude Code: picks patch/minor/major from the diff, writes CHANGELOG.md
+node tools/version.mjs bump minor # the same by hand
+node tools/version.mjs check      # fails if shipped files changed since origin/main without a bump
+```
+
+The project hook in `.claude/settings.json` denies `git commit` when staged shipped changes are not covered
+by a bump (`FACTORY_VERSION_CHECK=off` bypasses it). Several commits can share one release; the version is
+counted from the one on `origin/main`. Users pick up a release with
+`claude plugin update factory@ai-software-factory` or by enabling auto-update for the marketplace.
+Project files written by `/factory:init` are not touched by an update; new config options get defaults.
+See [CHANGELOG.md](CHANGELOG.md).
+
 ## Layout
 
 ```
@@ -118,4 +136,6 @@ templates/        spec.md, plan.md, review.md, pr-body.md
 evals/            claude plugin eval cases
 examples/         nextjs-sample, terraform-sample
 test/             script unit tests
+tools/            version.mjs (release tooling, not shipped)
+.claude/          bump-version skill and commit hook for working on this repo
 ```

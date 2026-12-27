@@ -4,7 +4,8 @@
   "type": "module",
   "engines": { "node": ">=18" },
   "scripts": {
-    "test": "node --test test/scripts.test.mjs",
+    "test": "node --test test/scripts.test.mjs test/version.test.mjs",
+    "version:check": "node tools/version.mjs check",
     "validate": "claude plugin validate ."
   }
 }
