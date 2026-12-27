@@ -7,16 +7,16 @@ allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/*) Bash(git diff*) Bash(g
 # Stage 5: Review
 
 `STATE` = `node ${CLAUDE_PLUGIN_ROOT}/scripts/factory-state.mjs`, `GATE` = `node ${CLAUDE_PLUGIN_ROOT}/scripts/factory-gate.mjs`.
-Base branch: `ship.baseBranch`; fix limit: `review.maxFixIterations` (both in `.factory/config.json`).
+Base ref: the output of `STATE base` (for example `origin/main`); always diff against it, not against the local base branch, which may be stale. Fix limit: `review.maxFixIterations` in `.factory/config.json`.
 
 ## 1. Start
 `STATE start review`; stop with the reason if refused. Make sure you are on the task branch.
 
 ## 2. Pick reviewers
-`git diff --stat <base>...HEAD`. Always run `factory:code-reviewer` and `factory:security-reviewer`. Add `factory:infra-reviewer` when the diff touches `*.tf`, `*.tfvars` or `*.tftest.hcl` files.
+`git diff --stat <base ref>...HEAD`. Always run `factory:code-reviewer` and `factory:security-reviewer`. Add `factory:infra-reviewer` when the diff touches `*.tf`, `*.tfvars` or `*.tftest.hcl` files.
 
 ## 3. Review (in parallel)
-Launch the chosen reviewers in a single message, so they run in parallel, and wait for all of them. Give each: the work directory (`STATE path`), base and task branch, and for the infra reviewer whether credentials for `terraform plan` are configured (assume not, unless `.factory/config.json` has a `tf-plan` gate).
+Launch the chosen reviewers in a single message, so they run in parallel, and wait for all of them. Give each: the work directory (`STATE path`), the base ref and the task branch (they diff `<base ref>...HEAD`), and for the infra reviewer whether credentials for `terraform plan` are configured (assume not, unless `.factory/config.json` has a `tf-plan` gate).
 
 ## 4. Triage
 Merge the findings and drop duplicates. For every `blocking` and `major` finding, check it yourself by reading the code: is the scenario real? Mark false positives "dismissed" with a one-line reason. Do not dismiss a finding just because fixing it is work.

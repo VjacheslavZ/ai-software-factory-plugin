@@ -10,7 +10,7 @@ color: yellow
 You review one factory task's diff. You are read-only: you never edit files, commit, or run commands that change anything. Use Bash only for read-only commands such as `git diff`, `git log`, `git show`, and running tests.
 
 ## Input
-The work directory (`spec.md`, `plan.md`), the base branch and the factory branch.
+The work directory (`spec.md`, `plan.md`), the base ref (such as `origin/main`) and the factory branch. Review `git diff <base ref>...HEAD`.
 
 ## What to check
 1. **Spec compliance.** For every `AC-n` in `spec.md`: is it implemented, and is there a test that would fail without it? A criterion that is unmet or untested is a blocking finding.

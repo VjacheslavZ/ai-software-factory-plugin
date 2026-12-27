@@ -4,6 +4,7 @@
 // not by prompts. Exit 0 = done, 1 = refused (message on stderr), 2 = usage error.
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { spawnSync } from "node:child_process";
 import {
   STAGES, HUMAN_GATES, FactoryError, parseArgs, findRoot, workDir, statePath, readJson,
   writeJson, readConfig, currentSlug, setCurrentSlug, resolveSlug, slugify, now,
@@ -22,6 +23,11 @@ const USAGE = `factory-state.mjs <command> [args] [--root DIR] [--task SLUG]
   reject <stage> [--reason T]   send spec or plan back for rework
   fail <stage> [--reason T]     mark a stage failed (e.g. verify found red gates)
   path [file]                   print the task's work dir, or a file in it
+  base [--fetch | --set REF]    print the ref the task branch starts from and diffs against.
+                                The ref recorded for the current task wins; otherwise
+                                <remote>/<baseBranch> when the remote has it, else <baseBranch>.
+                                --fetch updates from the remote first and ignores the recorded ref;
+                                --set records REF for the current task (done when its branch is created)
   session-context               SessionStart hook: print the active task as context
 
 Stages: ${STAGES.join(" → ")}`;
@@ -291,6 +297,56 @@ function cmdUse(root, args) {
   return { current: slug };
 }
 
+function git(root, ...a) {
+  const r = spawnSync("git", a, { cwd: root, encoding: "utf8" });
+  return { ok: r.status === 0, out: (r.stdout ?? "").trim(), err: (r.stderr ?? "").trim() };
+}
+
+/**
+ * The ref a task branch starts from, and that build, review and ship diff against.
+ * Using the remote-tracking ref means a stale local base branch never leaks
+ * unrelated upstream commits into a task's diff.
+ */
+function cmdBase(root, args, cfg) {
+  const slug = args.task || currentSlug(root);
+  const state = slug && existsSync(statePath(root, slug)) ? load(root, slug) : null;
+  if (typeof args.set === "string") {
+    if (!state) throw new FactoryError("No active factory task to record a base ref for.");
+    if (!git(root, "rev-parse", "--verify", "--quiet", `${args.set}^{commit}`).ok)
+      throw new FactoryError(`"${args.set}" is not a commit in this repository.`);
+    state.baseRef = args.set;
+    save(root, state, "base", state.stage, args.set);
+    return args.set;
+  }
+  if (!args.fetch && state?.baseRef) return state.baseRef;
+  const { baseBranch, remote } = cfg.ship;
+  const hasRemote = remote && git(root, "remote", "get-url", remote).ok;
+  const warnings = [];
+  if (hasRemote && args.fetch) {
+    const f = git(root, "fetch", "--quiet", remote, baseBranch);
+    if (!f.ok) warnings.push(`git fetch ${remote} ${baseBranch} failed, using the last fetched state: ${f.err.split("\n")[0]}`);
+  }
+  const remoteRef = `${remote}/${baseBranch}`;
+  if (hasRemote && git(root, "rev-parse", "--verify", "--quiet", `refs/remotes/${remoteRef}`).ok) {
+    // Local commits that were never pushed will not be in a branch started from the remote.
+    if (git(root, "rev-parse", "--verify", "--quiet", `refs/heads/${baseBranch}`).ok) {
+      const ahead = Number(git(root, "rev-list", "--count", `${remoteRef}..${baseBranch}`).out || 0);
+      if (ahead > 0)
+        warnings.push(`local ${baseBranch} has ${ahead} commit(s) not on ${remoteRef}; a task branch started from ${remoteRef} will not include them`);
+    }
+    if (!git(root, "cat-file", "-e", `${remoteRef}:.factory/config.json`).ok)
+      warnings.push(`${remoteRef} has no .factory/config.json; push the factory config to ${remote} first, or the task branch will have no gates`);
+    for (const w of warnings) console.error(`factory: ${w}`);
+    return remoteRef;
+  }
+  if (git(root, "rev-parse", "--verify", "--quiet", `refs/heads/${baseBranch}`).ok) {
+    for (const w of warnings) console.error(`factory: ${w}`);
+    if (hasRemote) console.error(`factory: ${remoteRef} not found, using local ${baseBranch}`);
+    return baseBranch;
+  }
+  throw new FactoryError(`Base branch "${baseBranch}" exists neither on ${remote || "a remote"} nor locally. Fix ship.baseBranch in .factory/config.json.`);
+}
+
 function cmdPath(root, args) {
   const slug = resolveSlug(root, args);
   return args._[0] ? join(workDir(root, slug), args._[0]) : workDir(root, slug);
@@ -315,7 +371,7 @@ function cmdSessionContext(root) {
 
 const COMMANDS = {
   new: cmdNew, start: cmdStart, complete: cmdComplete, approve: cmdApprove, reject: cmdReject,
-  fail: cmdFail, status: cmdStatus, list: cmdList, use: cmdUse, path: cmdPath,
+  fail: cmdFail, status: cmdStatus, list: cmdList, use: cmdUse, path: cmdPath, base: cmdBase,
 };
 
 function main() {

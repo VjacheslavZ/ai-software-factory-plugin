@@ -190,6 +190,61 @@ test("session-context prints context only for an unfinished task", () => {
   assert.match(out.hookSpecificOutput.additionalContext, /factory:run/);
 });
 
+// ---------------- base ref ----------------
+
+test("base prefers the fetched remote branch over a stale local one", () => {
+  const g = (cwd, ...a) => {
+    const r = spawnSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", ...a], { cwd, encoding: "utf8" });
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout.trim();
+  };
+  const upstream = mkdtempSync(join(tmpdir(), "factory-up-"));
+  g(upstream, "init", "-q", "-b", "main");
+  g(upstream, "commit", "-q", "--allow-empty", "-m", "one");
+
+  const dir = mkdtempSync(join(tmpdir(), "factory-clone-"));
+  g(dir, "clone", "-q", upstream, ".");
+  mkdirSync(join(dir, ".factory"));
+  writeFileSync(join(dir, ".factory", "config.json"), JSON.stringify({ gates: { a: "true" } }));
+
+  // No fetch yet: origin/main exists from the clone, but the config was never pushed.
+  let r = state(dir, "base");
+  assert.equal(r.out.trim(), "origin/main");
+  assert.match(r.err, /has no \.factory\/config\.json/);
+
+  // Config committed locally but not pushed: both warnings.
+  g(dir, "add", ".factory/config.json");
+  g(dir, "commit", "-q", "-m", "factory config");
+  r = state(dir, "base");
+  assert.match(r.err, /local main has 1 commit\(s\) not on origin\/main/);
+
+  // Pushed: no warnings.
+  g(dir, "push", "-q", "origin", "main:refs/heads/config-only");
+  g(upstream, "merge", "-q", "--ff-only", "config-only");
+  g(dir, "fetch", "-q");
+  assert.equal(state(dir, "base").err, "");
+
+  // Upstream moves on; --fetch picks it up while local main stays behind.
+  g(upstream, "commit", "-q", "--allow-empty", "-m", "two");
+  assert.equal(state(dir, "base", "--fetch").out.trim(), "origin/main");
+  assert.equal(g(dir, "rev-parse", "origin/main"), g(upstream, "rev-parse", "HEAD"));
+  assert.notEqual(g(dir, "rev-parse", "main"), g(upstream, "rev-parse", "HEAD"));
+
+  // A ref recorded for the task wins over the computed one; --fetch ignores it.
+  state(dir, "new", "x");
+  assert.equal(state(dir, "base", "--set", "nope").code, 1);
+  assert.equal(state(dir, "base", "--set", "main").out.trim(), "main");
+  assert.equal(state(dir, "base").out.trim(), "main");
+  assert.equal(state(dir, "base", "--fetch").out.trim(), "origin/main");
+
+  // Without a remote it falls back to the local branch; an unknown base is refused.
+  writeFileSync(join(dir, ".factory", "current"), "");
+  g(dir, "remote", "remove", "origin");
+  assert.equal(state(dir, "base", "--fetch").out.trim(), "main");
+  writeFileSync(join(dir, ".factory", "config.json"), JSON.stringify({ ship: { baseBranch: "develop" } }));
+  assert.equal(state(dir, "base").code, 1);
+});
+
 // ---------------- init ----------------
 
 test("init detects Next.js and Terraform and writes config, gitignore and CLAUDE.md once", () => {

@@ -11,7 +11,7 @@ allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/*) Bash(git status*) Bash
 The factory never merges. A human reviews and merges the PR.
 
 ## 1. Start
-`STATE start ship`; stop with the reason if refused. Make sure you are on the task branch (`branch` in the state) and the working tree has nothing uncommitted outside `.factory/`.
+`STATE start ship`; stop with the reason if refused. Make sure you are on the task branch (`branch` in the state) and the working tree has nothing uncommitted outside `.factory/`. The base ref for any diff or log is `STATE base` (for example `origin/main`); the PR itself targets the branch name `ship.baseBranch`.
 
 ## 2. PR description
 Write `pr-body.md` in the work directory from `${CLAUDE_PLUGIN_ROOT}/templates/pr-body.md`, using `spec.md`, `plan.md`, `gate-report.json`, `review.md` and the approvals in the state. Replace every `{{...}}`. For Terraform changes, fill "Infrastructure impact" with the resources added/changed/destroyed and the exact command a human runs to apply. Keep it short and in the language the repository's existing PRs use (default English).
